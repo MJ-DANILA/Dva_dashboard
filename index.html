@@ -1,1967 +1,791 @@
-#!/usr/bin/env python3
-"""
-🤖 DVA BOT - FINAL ABSOLUTELY PERFECT VERSION WITH WEB APP
-Developer: @MR_JOKER_UP
-ALL FEATURES WORKING PERFECTLY with AUTO-SAVING DATABASE!
-"""
-
-import json
-import os
-import time
-from datetime import datetime, timedelta
-import requests
-import re
-import hashlib
-import random
-
-# ===================== CONFIGURATION =====================
-BOT_TOKEN = "8315940660:AAHFk1Rv32dB59jc7vDF2vhFLkzPnnoI_2I"
-DATA_DIR = "dvabot_data"
-DEVELOPER = "@MR_JOKER"
-MAIN_ADMIN_ID = "8216037421"
-TELEGRAM_API = f"https://api.telegram.org/bot{BOT_TOKEN}"
-WEB_APP_URL = 'https://mj-danila.github.io/Dva_dashboard-/'  # Replace with your actual web app URL
-
-# Currency symbols
-CURRENCY_SYMBOLS = {
-    'USD': '$',
-    'ETB': 'ETB',
-    'EUR': '€',
-    'GBP': '£',
-    'CAD': 'C$',
-    'AUD': 'A$'
-}
-
-# ===================== EMOJI =====================
-class Emoji:
-    TROPHY = "🏆"
-    GOLD = "🥇"
-    SILVER = "🥈"
-    BRONZE = "🥉"
-    BUYER = "🛒"
-    SELLER = "📋"
-    CROWN = "👑"
-    FIRE = "🔥"
-    STAR = "⭐"
-    VERIFIED = "✅"
-    ACTIVE = "⚡"
-    COMPLETED = "✅"
-    PENDING = "⏳"
-    CANCELLED = "❌"
-    REFUNDED = "💰"
-    TRADE = "📊"
-    AMOUNT = "💰"
-    ITEM = "📦"
-    DURATION = "⏱️"
-    ADMIN = "👮"
-    ID = "🆔"
-    METHOD = "💳"
-    REASON = "📝"
-    RELEASE = "🔔"
-    AGREE = "👍"
-    DISAGREE = "👎"
-    CLOSE = "🔒"
-    CANCEL = "🚫"
-    RELEASE_FUNDS = "💰"
-    REFUND_BTN = "🔄"
-    APPROVE = "✅"
-    REJECT = "❌"
-    AGREE_BTN = "✅"
-    DISAGREE_BTN = "❌"
-    CLOSE_BTN = "🔒"
-    CANCEL_BTN = "❌"
-    REFUND_REQUEST = "🔄"
-    COMMAND = "⚙️"
-    BASIC = "📋"
-    ADMIN = "🔧"
-    RELEASE_SYS = "🔄"
-    CURRENCY = "💰"
-    HELP = "❓"
-    HOWTO = "📘"
-    STATS_ICON = "📊"
-    USER = "👤"
-    DEAL = "🤝"
-    FILTERS = "🔍"
-    WELCOME = "👋"
-    DEVELOPER = "👨‍💻"
-    GROUP = "👥"
-    CHANNEL = "📢"
-    WARNING = "⚠️"
-    INFO = "ℹ️"
-    CLOCK = "⏰"
-    CALENDAR = "📅"
-    SPARKLE = "✨"
-    ROCKET = "🚀"
-    HEART = "❤️"
-    BOT = "🤖"
-    NEW = "🆕"
-    BEGINNER = "🌱"
-    INTERMEDIATE = "📈"
-    RELIABLE = "⭐"
-    REPORT = "📋"
-    SENT = "📬"
-    CONTACT = "📞"
-    ID_CARD = "🆔"
-    WARNING_TRIANGLE = "⚠️"
-
-# ===================== GROUP-SPECIFIC DATABASE =====================
-class GroupDatabase:
-    def __init__(self, chat_id):
-        self.chat_id = str(chat_id)
-        self.data_dir = DATA_DIR
-        
-        if not os.path.exists(self.data_dir):
-            os.makedirs(self.data_dir)
-        
-        self.data_file = os.path.join(self.data_dir, f"{self.chat_id}.json")
-        self.load()
-    
-    def get_default_data(self):
-        return {
-            "group_info": {
-                "chat_id": self.chat_id,
-                "group_name": f"Group {self.chat_id}",
-                "first_seen": datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                "unique_id": self.generate_unique_id()
-            },
-            "admins": [],
-            "deals": {},
-            "settings": {
-                "channel_id": None,
-                "currency_preference": "USD"
-            },
-            "release_requests": {},
-            "stats": {
-                "total_deals": 0,
-                "completed_deals": 0,
-                "total_amount": 0,
-                "total_amount_usd": 0,
-                "total_amount_etb": 0,
-                "release_requests": 0,
-                "total_etb": 0,
-                "total_usd": 0,
-                "etb_deals": 0,
-                "usd_deals": 0,
-                "refunded_deals": 0,
-                "refunded_amount": 0,
-                "refunded_etb": 0,
-                "refunded_usd": 0,
-                "admin_stats": {}
-            },
-            "next_deal_id": 1001,
-            "next_request_id": 1
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DVA AI POWERED DASHBOARD</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
         }
-    
-    def generate_unique_id(self):
-        unique_string = f"DVA_{self.chat_id}_{time.time()}_{random.randint(1000, 9999)}"
-        return hashlib.md5(unique_string.encode()).hexdigest()[:10]
-    
-    def load(self):
-        try:
-            if os.path.exists(self.data_file):
-                with open(self.data_file, 'r', encoding='utf-8') as f:
-                    loaded_data = json.load(f)
-                
-                if 'group_info' not in loaded_data:
-                    print(f"⚠️ Migrating old database for Group {self.chat_id}")
-                    new_data = self.get_default_data()
-                    
-                    if 'admins' in loaded_data:
-                        new_data['admins'] = loaded_data['admins']
-                    if 'deals' in loaded_data:
-                        new_data['deals'] = loaded_data['deals']
-                    if 'settings' in loaded_data:
-                        new_data['settings'].update(loaded_data['settings'])
-                    if 'release_requests' in loaded_data:
-                        new_data['release_requests'] = loaded_data['release_requests']
-                    if 'stats' in loaded_data:
-                        new_data['stats'].update(loaded_data['stats'])
-                    if 'next_deal_id' in loaded_data:
-                        new_data['next_deal_id'] = loaded_data['next_deal_id']
-                    if 'next_request_id' in loaded_data:
-                        new_data['next_request_id'] = loaded_data['next_request_id']
-                    
-                    self.data = new_data
-                    self.save()
-                    print(f"✅ Successfully migrated Group {self.chat_id} to new format")
-                else:
-                    self.data = loaded_data
-                    print(f"✅ Loaded data for Group {self.chat_id}")
-            else:
-                self.data = self.get_default_data()
-                self.save()
-                print(f"✅ Created new database for Group {self.chat_id}")
-                
-        except Exception as e:
-            print(f"❌ Error loading Group {self.chat_id}: {e}")
-            self.data = self.get_default_data()
-            self.save()
-    
-    def save(self):
-        try:
-            with open(self.data_file, 'w', encoding='utf-8') as f:
-                json.dump(self.data, f, indent=2, ensure_ascii=False)
-            return True
-        except Exception as e:
-            print(f"❌ Error saving Group {self.chat_id}: {e}")
-            return False
-    
-    def is_admin(self, user_id):
-        return str(user_id) in self.data['admins']
-    
-    def add_admin(self, user_id):
-        user_str = str(user_id)
-        if user_str not in self.data['admins']:
-            self.data['admins'].append(user_str)
-            self.save()
-            return True
-        return False
-    
-    def set_channel(self, channel_username):
-        self.data['settings']['channel_id'] = channel_username
-        self.save()
-        return True
-    
-    def get_channel(self):
-        return self.data['settings'].get('channel_id', None)
-    
-    def remove_channel(self):
-        self.data['settings']['channel_id'] = None
-        self.save()
-        return True
-    
-    def create_deal(self, deal_data):
-        deal_id = f"DVA{self.data['next_deal_id']}"
-        self.data['next_deal_id'] += 1
-        
-        deal_data['deal_id'] = deal_id
-        deal_data['status'] = 'pending'
-        deal_data['created_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        deal_data['release_requested'] = False
-        deal_data['release_request_id'] = None
-        deal_data['group_id'] = self.chat_id
-        deal_data['group_unique_id'] = self.data['group_info']['unique_id']
-        
-        if 'currency' not in deal_data:
-            deal_data['currency'] = 'USD'
-        if 'item' not in deal_data:
-            deal_data['item'] = 'Item/Service'
-        if 'refund_method' not in deal_data:
-            deal_data['refund_method'] = 'Original Payment'
-        if 'refund_reason' not in deal_data:
-            deal_data['refund_reason'] = 'Not specified'
-        
-        if 'amount' in deal_data:
-            try:
-                deal_data['amount'] = float(deal_data['amount'])
-            except:
-                deal_data['amount'] = 0.0
-        
-        self.data['stats']['total_deals'] += 1
-        self.data['deals'][deal_id] = deal_data
-        self.save()
-        return deal_id
-    
-    def get_deal(self, deal_id):
-        return self.data['deals'].get(deal_id)
-    
-    def update_deal_status(self, deal_id, status, admin_name="", refund_method="", refund_reason=""):
-        if deal_id in self.data['deals']:
-            deal = self.data['deals'][deal_id]
-            old_status = deal.get('status', 'pending')
-            deal['status'] = status
-            deal['updated_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            
-            if admin_name:
-                deal['processed_by'] = admin_name
-                deal['admin_name'] = f"@{admin_name}" if not admin_name.startswith('@') else admin_name
-            
-            if status == 'completed' and old_status != 'completed':
-                deal['completed_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                self.data['stats']['completed_deals'] += 1
-                
-                if 'amount' in deal and 'currency' in deal:
-                    amount = float(deal['amount'])
-                    currency = deal['currency'].upper()
-                    
-                    self.data['stats']['total_amount'] += amount
-                    
-                    if currency == 'USD':
-                        self.data['stats']['total_amount_usd'] += amount
-                        self.data['stats']['total_usd'] += amount
-                        self.data['stats']['usd_deals'] += 1
-                    elif currency == 'ETB':
-                        self.data['stats']['total_amount_etb'] += amount
-                        self.data['stats']['total_etb'] += amount
-                        self.data['stats']['etb_deals'] += 1
-            
-            elif status == 'refunded' and old_status != 'refunded':
-                deal['refunded_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-                if refund_method:
-                    deal['refund_method'] = refund_method
-                if refund_reason:
-                    deal['refund_reason'] = refund_reason
-                
-                self.data['stats']['refunded_deals'] += 1
-                self.data['stats']['refunded_amount'] += float(deal.get('amount', 0))
-                
-                amount = float(deal.get('amount', 0))
-                currency = deal.get('currency', 'USD').upper()
-                if currency == 'USD':
-                    self.data['stats']['refunded_usd'] = self.data['stats'].get('refunded_usd', 0) + amount
-                elif currency == 'ETB':
-                    self.data['stats']['refunded_etb'] = self.data['stats'].get('refunded_etb', 0) + amount
-            
-            self.save()
-            return True
-        return False
-    
-    def create_release_request(self, deal_id, seller_username, buyer_username, admin_username):
-        request_id = self.data['next_request_id']
-        self.data['next_request_id'] += 1
-        
-        deal = self.get_deal(deal_id)
-        
-        request_data = {
-            'request_id': request_id,
-            'deal_id': deal_id,
-            'seller_username': seller_username,
-            'buyer_username': buyer_username,
-            'admin_username': admin_username,
-            'amount': deal.get('amount', 0),
-            'currency': deal.get('currency', 'USD'),
-            'item': deal.get('item', 'Item/Service'),
-            'status': 'pending',
-            'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-            'buyer_decision': None,
-            'decision_at': None,
-            'group_id': self.chat_id
-        }
-        
-        self.data['release_requests'][str(request_id)] = request_data
-        self.data['stats']['release_requests'] += 1
-        
-        deal['release_requested'] = True
-        deal['release_request_id'] = request_id
-        
-        self.save()
-        return request_id, request_data
-    
-    def get_release_request(self, request_id):
-        return self.data['release_requests'].get(str(request_id))
-    
-    def update_release_request(self, request_id, decision, buyer_username):
-        request = self.get_release_request(request_id)
-        if request:
-            request['status'] = 'agreed' if decision == 'agree' else 'disagreed'
-            request['buyer_decision'] = decision
-            request['buyer_username'] = buyer_username
-            request['decision_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            self.save()
-            return True
-        return False
-    
-    def create_refund_request(self, deal_id, seller_username, admin_username, reason=""):
-        request_id = self.data['next_request_id']
-        self.data['next_request_id'] += 1
-        
-        deal = self.get_deal(deal_id)
-        if not deal:
-            print(f"❌ Cannot create refund request: Deal {deal_id} not found")
-            return None, None
-        
-        request_data = {
-            'request_id': request_id,
-            'deal_id': deal_id,
-            'seller_username': seller_username,
-            'admin_username': admin_username,
-            'reason': reason if reason else "Not specified",
-            'amount': deal.get('amount', 0),
-            'currency': deal.get('currency', 'USD'),
-            'item': deal.get('item', 'Item/Service'),
-            'status': 'pending_seller',
-            'created_at': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-            'group_id': self.chat_id
-        }
-        
-        self.data['release_requests'][str(request_id)] = request_data
-        self.save()
-        print(f"✅ Created refund request #{request_id} for deal #{deal_id}")
-        return request_id, request_data
-    
-    def get_refund_request(self, request_id):
-        try:
-            return self.data['release_requests'].get(str(request_id))
-        except Exception as e:
-            print(f"❌ Error getting refund request {request_id}: {e}")
-            return None
-    
-    def update_refund_request(self, request_id, status, admin_name=""):
-        request = self.get_refund_request(request_id)
-        if request:
-            request['status'] = status
-            if admin_name:
-                request['processed_by'] = admin_name
-                request['processed_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-            self.save()
-            return True
-        return False
-    
-    def get_user_stats(self, username):
-        """Get personal statistics for ANY user (buyer, seller, or admin)"""
-        username_clean = username.replace('@', '').lower()
-        username_with_at = f"@{username_clean}"
-        
-        user_stats = {
-            'total_participation': 0,
-            'as_buyer': 0,
-            'as_seller': 0,
-            'completed': 0,
-            'total_amount': 0,
-            'total_etb': 0,
-            'total_usd': 0,
-            'etb_deals': 0,
-            'usd_deals': 0,
-            'refunded_deals': 0,
-            'refunded_amount': 0
-        }
-        
-        for deal_id, deal in self.data['deals'].items():
-            if deal.get('status') != 'completed':
-                continue
-                
-            amount = float(deal.get('amount', 0))
-            currency = deal.get('currency', 'USD').upper()
-            
-            buyer = deal.get('buyer', '').lower()
-            if username_with_at in buyer or username_clean in buyer:
-                user_stats['total_participation'] += 1
-                user_stats['as_buyer'] += 1
-                user_stats['completed'] += 1
-                user_stats['total_amount'] += amount
-                
-                if currency == 'ETB':
-                    user_stats['total_etb'] += amount
-                    user_stats['etb_deals'] += 1
-                else:
-                    user_stats['total_usd'] += amount
-                    user_stats['usd_deals'] += 1
-            
-            seller = deal.get('seller', '').lower()
-            if username_with_at in seller or username_clean in seller:
-                user_stats['total_participation'] += 1
-                user_stats['as_seller'] += 1
-                user_stats['completed'] += 1
-                user_stats['total_amount'] += amount
-                
-                if currency == 'ETB':
-                    user_stats['total_etb'] += amount
-                    user_stats['etb_deals'] += 1
-                else:
-                    user_stats['total_usd'] += amount
-                    user_stats['usd_deals'] += 1
-        
-        return user_stats
 
-# ===================== DATABASE MANAGER =====================
-class DatabaseManager:
-    def __init__(self):
-        self.groups = {}
-        
-        if not os.path.exists(DATA_DIR):
-            os.makedirs(DATA_DIR)
-            print(f"📁 Created data directory: {DATA_DIR}")
-    
-    def get_group(self, chat_id):
-        chat_str = str(chat_id)
-        
-        if chat_str not in self.groups:
-            print(f"\n🔍 Creating/loading database for Group {chat_str}")
-            self.groups[chat_str] = GroupDatabase(chat_id)
-        
-        return self.groups[chat_str]
+        :root {
+            --bg-primary: #f5f5f5;
+            --bg-secondary: #ffffff;
+            --text-primary: #333333;
+            --text-secondary: #666666;
+            --accent: #667eea;
+            --accent-dark: #5a67d8;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --danger: #ef4444;
+            --border: #e5e7eb;
+        }
 
-# ===================== BOT =====================
-class DvaBot:
-    def __init__(self):
-        self.db_manager = DatabaseManager()
-        self.last_update_id = 0
-        self.running = True
-    
-    def send_message(self, chat_id, text, parse_mode="HTML", reply_markup=None):
-        try:
-            url = f"{TELEGRAM_API}/sendMessage"
-            payload = {
-                "chat_id": chat_id,
-                "text": text,
-                "parse_mode": "HTML",
-                "disable_web_page_preview": True
+        [data-theme="dark"] {
+            --bg-primary: #1a1a1a;
+            --bg-secondary: #2d2d2d;
+            --text-primary: #ffffff;
+            --text-secondary: #b3b3b3;
+            --accent: #818cf8;
+            --accent-dark: #6366f1;
+            --border: #404040;
+        }
+
+        [data-theme="ocean"] {
+            --bg-primary: #e0f2fe;
+            --bg-secondary: #ffffff;
+            --text-primary: #0c4a6e;
+            --text-secondary: #0369a1;
+            --accent: #0284c7;
+            --accent-dark: #0369a1;
+            --border: #bae6fd;
+        }
+
+        [data-theme="midnight"] {
+            --bg-primary: #0f172a;
+            --bg-secondary: #1e293b;
+            --text-primary: #f1f5f9;
+            --text-secondary: #cbd5e1;
+            --accent: #38bdf8;
+            --accent-dark: #0ea5e9;
+            --border: #334155;
+        }
+
+        body {
+            background: linear-gradient(135deg, var(--accent) 0%, var(--accent-dark) 100%);
+            min-height: 100vh;
+            padding: 15px;
+            transition: all 0.3s ease;
+        }
+
+        .container {
+            max-width: 500px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        .header {
+            background: var(--bg-secondary);
+            border-radius: 25px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.15);
+            color: var(--text-primary);
+        }
+
+        .header h1 {
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .header h1 span {
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            color: white;
+            padding: 5px 12px;
+            border-radius: 30px;
+            font-size: 14px;
+        }
+
+        .live-badge {
+            display: inline-block;
+            background: var(--success);
+            color: white;
+            padding: 5px 15px;
+            border-radius: 30px;
+            font-size: 12px;
+            margin-top: 10px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.7; }
+            100% { opacity: 1; }
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            margin-bottom: 15px;
+        }
+
+        .stat-card {
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            padding: 20px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            color: var(--text-primary);
+            transition: transform 0.3s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .stat-icon {
+            font-size: 24px;
+            margin-bottom: 10px;
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            font-size: 12px;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 24px;
+            font-weight: bold;
+            color: var(--accent);
+        }
+
+        .stat-trend {
+            font-size: 11px;
+            color: var(--success);
+            margin-top: 5px;
+        }
+
+        /* Trending Section */
+        .trending-section {
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            color: var(--text-primary);
+        }
+
+        .trending-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .trending-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .trending-item:last-child {
+            border-bottom: none;
+        }
+
+        .trending-label {
+            color: var(--text-secondary);
+        }
+
+        .trending-value {
+            font-weight: bold;
+            color: var(--accent);
+        }
+
+        /* AI Insights */
+        .ai-insights {
+            background: linear-gradient(135deg, var(--accent), var(--accent-dark));
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 15px;
+            color: white;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        .ai-title {
+            font-size: 16px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .ai-message {
+            background: rgba(255, 255, 255, 0.2);
+            padding: 15px;
+            border-radius: 10px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
+        /* Admin Leaderboard */
+        .admin-section {
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            padding: 20px;
+            margin-bottom: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            color: var(--text-primary);
+        }
+
+        .admin-tabs {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .admin-tab {
+            flex: 1;
+            padding: 10px;
+            text-align: center;
+            background: var(--bg-primary);
+            border: none;
+            border-radius: 10px;
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 12px;
+        }
+
+        .admin-tab.active {
+            background: var(--accent);
+            color: white;
+        }
+
+        .admin-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .admin-item:last-child {
+            border-bottom: none;
+        }
+
+        .admin-rank {
+            width: 25px;
+            height: 25px;
+            background: var(--accent);
+            color: white;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .admin-info {
+            flex: 1;
+            display: flex;
+            align-items: center;
+        }
+
+        .admin-name {
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .admin-stats {
+            color: var(--accent);
+            font-weight: 500;
+            font-size: 13px;
+        }
+
+        .badge {
+            background: var(--accent);
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 10px;
+            margin-left: 8px;
+        }
+
+        /* Command Center */
+        .command-center {
+            background: var(--bg-secondary);
+            border-radius: 20px;
+            padding: 20px;
+            margin-top: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        .command-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .command-btn {
+            background: var(--bg-primary);
+            border: none;
+            padding: 12px 5px;
+            border-radius: 10px;
+            font-size: 12px;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: var(--text-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .command-btn:hover {
+            background: var(--accent);
+            color: white;
+        }
+
+        .command-btn.admin {
+            background: var(--danger);
+            color: white;
+        }
+
+        .command-emoji {
+            font-size: 18px;
+        }
+
+        /* Loading */
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 40px;
+        }
+
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 4px solid var(--border);
+            border-top: 4px solid var(--accent);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        /* Footer */
+        .footer {
+            text-align: center;
+            color: white;
+            font-size: 12px;
+            margin-top: 20px;
+            opacity: 0.8;
+        }
+
+        .theme-switcher {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            margin: 15px 0;
+        }
+
+        .theme-btn {
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            border: 2px solid white;
+            cursor: pointer;
+        }
+
+        .theme-btn.light { background: #f5f5f5; }
+        .theme-btn.dark { background: #1a1a1a; }
+        .theme-btn.ocean { background: #e0f2fe; }
+        .theme-btn.midnight { background: #0f172a; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <div class="header">
+            <h1>
+                # DVA AI DASHBOARD
+                <span>v20.0</span>
+            </h1>
+            <div class="live-badge" id="liveIndicator">🔴 LIVE METRICS</div>
+            <div style="margin-top: 15px; color: var(--text-secondary);" id="timestamp">Loading...</div>
+        </div>
+
+        <!-- Stats Grid -->
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-icon">💎</div>
+                <div class="stat-label">TOTAL VOLUME</div>
+                <div class="stat-value" id="totalVolume">$0</div>
+                <div class="stat-trend" id="volumeTrend">↑ 0%</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">🇪🇹</div>
+                <div class="stat-label">ETB VOLUME</div>
+                <div class="stat-value" id="etbVolume">0 ETB</div>
+                <div class="stat-trend" id="etbTrend">↑ 0%</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">💵</div>
+                <div class="stat-label">USD VOLUME</div>
+                <div class="stat-value" id="usdVolume">$0</div>
+                <div class="stat-trend" id="usdTrend">↑ 0%</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-icon">📊</div>
+                <div class="stat-label">TOTAL DEALS</div>
+                <div class="stat-value" id="totalDeals">0</div>
+                <div class="stat-trend" id="dealsTrend">+0 today</div>
+            </div>
+        </div>
+
+        <!-- Success Rate -->
+        <div class="trending-section">
+            <div class="trending-title">
+                ⭐ SUCCESS RATE
+            </div>
+            <div style="font-size: 36px; font-weight: bold; color: var(--success); text-align: center;" id="successRate">0%</div>
+            <div style="text-align: center; color: var(--text-secondary); margin-top: 10px;" id="activeCurrency">Most Active: USD</div>
+        </div>
+
+        <!-- AI Insights -->
+        <div class="ai-insights">
+            <div class="ai-title">
+                🤖 AI INSIGHTS
+            </div>
+            <div class="ai-message" id="aiInsights">
+                Analyzing market data...
+            </div>
+        </div>
+
+        <!-- Trending Now -->
+        <div class="trending-section">
+            <div class="trending-title">
+                📈 TRENDING NOW
+            </div>
+            <div class="trending-item">
+                <span class="trending-label">Most Active Currency:</span>
+                <span class="trending-value" id="mostActiveCurrency">ETB</span>
+            </div>
+            <div class="trending-item">
+                <span class="trending-label">Busiest Admin:</span>
+                <span class="trending-value" id="busiestAdmin">@Agegenewu0102</span>
+            </div>
+            <div class="trending-item">
+                <span class="trending-label">Peak Hours:</span>
+                <span class="trending-value" id="peakHours">11 AM - 2 PM</span>
+            </div>
+            <div class="trending-item">
+                <span class="trending-label">Today's Volume:</span>
+                <span class="trending-value" id="todayVolume">$450</span>
+            </div>
+        </div>
+
+        <!-- Admin Leaderboard with Tabs -->
+        <div class="admin-section">
+            <div class="trending-title">
+                👑 ADMIN LEADERBOARD
+            </div>
+            
+            <div class="admin-tabs">
+                <button class="admin-tab active" onclick="switchLeaderboard('deals')">📊 By Deals</button>
+                <button class="admin-tab" onclick="switchLeaderboard('usd')">💵 By USD</button>
+                <button class="admin-tab" onclick="switchLeaderboard('etb')">🇪🇹 By ETB</button>
+            </div>
+
+            <div id="adminList"></div>
+        </div>
+
+        <!-- Refund Statistics -->
+        <div class="trending-section">
+            <div class="trending-title">
+                💰 REFUND STATISTICS
+            </div>
+            <div class="stats-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 0;">
+                <div>
+                    <div class="stat-label">Total Refunded</div>
+                    <div class="stat-value" style="font-size: 20px;" id="refundedDeals">0 deals</div>
+                </div>
+                <div>
+                    <div class="stat-label">Refunded ETB</div>
+                    <div class="stat-value" style="font-size: 20px;" id="refundedETB">0 ETB</div>
+                </div>
+                <div>
+                    <div class="stat-label">Refunded USD</div>
+                    <div class="stat-value" style="font-size: 20px;" id="refundedUSD">$0</div>
+                </div>
+                <div>
+                    <div class="stat-label">Refund Rate</div>
+                    <div class="stat-value" style="font-size: 20px;" id="refundRate">0%</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Deals -->
+        <div class="trending-section">
+            <div class="trending-title">
+                ⚡ ACTIVE DEALS
+            </div>
+            <div class="stats-grid" style="grid-template-columns: repeat(2, 1fr); margin-bottom: 0;">
+                <div>
+                    <div class="stat-label">Active Deals</div>
+                    <div class="stat-value" style="font-size: 20px;" id="activeDeals">0</div>
+                </div>
+                <div>
+                    <div class="stat-label">Active ETB</div>
+                    <div class="stat-value" style="font-size: 20px;" id="activeETB">0 ETB</div>
+                </div>
+                <div>
+                    <div class="stat-label">Active USD</div>
+                    <div class="stat-value" style="font-size: 20px;" id="activeUSD">$0</div>
+                </div>
+                <div>
+                    <div class="stat-label">Completion ETA</div>
+                    <div class="stat-value" style="font-size: 20px;" id="completionETA">24h</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Command Center -->
+        <div class="command-center">
+            <div class="trending-title">
+                ⚙️ COMMAND CENTER
+            </div>
+            <div class="command-grid">
+                <button class="command-btn" onclick="sendCommand('/form')">
+                    <span class="command-emoji">📝</span>
+                    <span>/form</span>
+                </button>
+                <button class="command-btn" onclick="sendCommand('/me')">
+                    <span class="command-emoji">👤</span>
+                    <span>/me</span>
+                </button>
+                <button class="command-btn" onclick="sendCommand('/top')">
+                    <span class="command-emoji">🏆</span>
+                    <span>/top</span>
+                </button>
+                <button class="command-btn admin" onclick="sendCommand('/status')">
+                    <span class="command-emoji">📊</span>
+                    <span>/status</span>
+                </button>
+                <button class="command-btn admin" onclick="sendCommand('/mee')">
+                    <span class="command-emoji">👮</span>
+                    <span>/mee</span>
+                </button>
+                <button class="command-btn admin" onclick="sendCommand('/close')">
+                    <span class="command-emoji">🔒</span>
+                    <span>/close</span>
+                </button>
+                <button class="command-btn admin" onclick="sendCommand('/refund')">
+                    <span class="command-emoji">💰</span>
+                    <span>/refund</span>
+                </button>
+                <button class="command-btn" onclick="sendCommand('/help')">
+                    <span class="command-emoji">❓</span>
+                    <span>/help</span>
+                </button>
+                <button class="command-btn" onclick="sendCommand('/ping')">
+                    <span class="command-emoji">🏓</span>
+                    <span>/ping</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Theme Switcher -->
+        <div class="theme-switcher">
+            <div class="theme-btn light" onclick="setTheme('light')" title="Light"></div>
+            <div class="theme-btn dark" onclick="setTheme('dark')" title="Dark"></div>
+            <div class="theme-btn ocean" onclick="setTheme('ocean')" title="Ocean"></div>
+            <div class="theme-btn midnight" onclick="setTheme('midnight')" title="Midnight"></div>
+        </div>
+
+        <!-- Footer -->
+        <div class="footer">
+            🤖 DVA BOT v20.0 | 👨‍💻 @MR_JOKER_UP<br>
+            <span id="updateTime"></span>
+        </div>
+    </div>
+
+    <!-- Telegram Web App SDK -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <script>
+        // Initialize Telegram Web App
+        const Telegram = window.Telegram.WebApp;
+        Telegram.ready();
+        Telegram.expand();
+
+        // Current leaderboard sort
+        let currentSort = 'deals';
+
+        // Demo Data - Replace with your actual API data
+        const dashboardData = {
+            totalVolume: 18420.50,
+            etbVolume: 110000,
+            usdVolume: 1470.90,
+            totalDeals: 146,
+            successRate: 92,
+            refundedDeals: 5,
+            refundedETB: 1040,
+            refundedUSD: 21,
+            activeDeals: 5,
+            activeETB: 200,
+            activeUSD: 24,
+            mostActiveCurrency: 'ETB',
+            busiestAdmin: '@Agegenewu0102',
+            peakHours: '11 AM - 2 PM',
+            todayVolume: 450,
+            volumeTrend: 12,
+            etbTrend: 8,
+            usdTrend: 15,
+            dealsTrend: 3,
+            refundRate: 3.4,
+            completionETA: '24h',
+            aiInsights: '📈 ETB trading volume up 15% this week. Peak trading hours 11 AM - 2 PM. @Agegenewu0102 is the most active admin with 63 deals completed.',
+            admins: [
+                {name: '@Agegenewu0102', deals: 63, usd: 656.50, etb: 93000, refunded: 1},
+                {name: '@Mr_JOKER_UP', deals: 40, usd: 471.30, etb: 4613, refunded: 1},
+                {name: '@Joker_Bv', deals: 34, usd: 83.04, etb: 4250, refunded: 2},
+                {name: '@Amanu279', deals: 14, usd: 57.20, etb: 11750, refunded: 0},
+                {name: '@Blackaauu', deals: 15, usd: 124.00, etb: 0, refunded: 0},
+                {name: '@Kefafi3', deals: 5, usd: 28.80, etb: 0, refunded: 0},
+                {name: '@It_is_me_Viva', deals: 14, usd: 9.90, etb: 4550, refunded: 0},
+                {name: '@Liyu_7557', deals: 6, usd: 31.16, etb: 1860, refunded: 1}
+            ]
+        };
+
+        // Update dashboard with data
+        function updateDashboard() {
+            // Update stats
+            document.getElementById('totalVolume').textContent = '$' + dashboardData.totalVolume.toFixed(2);
+            document.getElementById('etbVolume').textContent = dashboardData.etbVolume.toLocaleString() + ' ETB';
+            document.getElementById('usdVolume').textContent = '$' + dashboardData.usdVolume.toFixed(2);
+            document.getElementById('totalDeals').textContent = dashboardData.totalDeals;
+            document.getElementById('successRate').textContent = dashboardData.successRate + '%';
+            
+            // Update trends
+            document.getElementById('volumeTrend').textContent = '↑ ' + dashboardData.volumeTrend + '%';
+            document.getElementById('etbTrend').textContent = '↑ ' + dashboardData.etbTrend + '%';
+            document.getElementById('usdTrend').textContent = '↑ ' + dashboardData.usdTrend + '%';
+            document.getElementById('dealsTrend').textContent = '+' + dashboardData.dealsTrend + ' today';
+            
+            // Update trending
+            document.getElementById('mostActiveCurrency').textContent = dashboardData.mostActiveCurrency;
+            document.getElementById('busiestAdmin').textContent = dashboardData.busiestAdmin;
+            document.getElementById('peakHours').textContent = dashboardData.peakHours;
+            document.getElementById('todayVolume').textContent = '$' + dashboardData.todayVolume;
+            
+            // Update AI insights
+            document.getElementById('aiInsights').textContent = dashboardData.aiInsights;
+            
+            // Update refund stats
+            document.getElementById('refundedDeals').textContent = dashboardData.refundedDeals + ' deals';
+            document.getElementById('refundedETB').textContent = dashboardData.refundedETB.toLocaleString() + ' ETB';
+            document.getElementById('refundedUSD').textContent = '$' + dashboardData.refundedUSD;
+            document.getElementById('refundRate').textContent = dashboardData.refundRate + '%';
+            
+            // Update active deals
+            document.getElementById('activeDeals').textContent = dashboardData.activeDeals;
+            document.getElementById('activeETB').textContent = dashboardData.activeETB.toLocaleString() + ' ETB';
+            document.getElementById('activeUSD').textContent = '$' + dashboardData.activeUSD;
+            document.getElementById('completionETA').textContent = dashboardData.completionETA;
+            
+            // Update timestamp
+            const now = new Date();
+            document.getElementById('timestamp').textContent = 'Live Update: ' + now.toISOString().replace('T', ' ').substring(0, 19);
+            document.getElementById('updateTime').textContent = 'Updated: ' + now.toLocaleTimeString();
+            
+            // Update active currency
+            document.getElementById('activeCurrency').textContent = 'Most Active: ' + dashboardData.mostActiveCurrency;
+            
+            // Update admin leaderboard
+            updateAdminLeaderboard();
+        }
+
+        // Update admin leaderboard based on current sort
+        function updateAdminLeaderboard() {
+            let sortedAdmins = [...dashboardData.admins];
+            
+            if (currentSort === 'usd') {
+                sortedAdmins.sort((a, b) => b.usd - a.usd);
+            } else if (currentSort === 'etb') {
+                sortedAdmins.sort((a, b) => b.etb - a.etb);
+            } else {
+                sortedAdmins.sort((a, b) => b.deals - a.deals);
             }
-            if reply_markup:
-                payload["reply_markup"] = reply_markup
-            response = requests.post(url, json=payload, timeout=10)
-            return response.json()
-        except Exception as e:
-            print(f"❌ Error sending message: {e}")
-            return None
-    
-    def edit_message(self, chat_id, message_id, text, reply_markup=None):
-        try:
-            url = f"{TELEGRAM_API}/editMessageText"
-            payload = {
-                "chat_id": chat_id,
-                "message_id": message_id,
-                "text": text,
-                "parse_mode": "HTML"
-            }
-            if reply_markup:
-                payload["reply_markup"] = reply_markup
-            requests.post(url, json=payload)
-        except Exception as e:
-            print(f"❌ Error editing message: {e}")
-    
-    def answer_callback(self, callback_id, text, show_alert=False):
-        try:
-            url = f"{TELEGRAM_API}/answerCallbackQuery"
-            payload = {
-                "callback_query_id": callback_id,
-                "text": text,
-                "show_alert": show_alert
-            }
-            requests.post(url, json=payload)
-        except:
-            pass
-    
-    def get_updates(self):
-        try:
-            url = f"{TELEGRAM_API}/getUpdates"
-            params = {
-                "offset": self.last_update_id + 1,
-                "timeout": 30,
-                "allowed_updates": ["message", "callback_query"]
-            }
-            response = requests.get(url, params=params, timeout=35)
-            return response.json().get("result", [])
-        except Exception as e:
-            print(f"❌ Error getting updates: {e}")
-            return []
-    
-    def format_amount(self, amount, currency):
-        symbol = CURRENCY_SYMBOLS.get(currency.upper(), currency)
-        if currency.upper() == 'USD':
-            return f"{symbol}{amount}"
-        else:
-            return f"{amount} {symbol}"
-    
-    def calculate_duration(self, created_at):
-        try:
-            created = datetime.strptime(created_at, '%Y-%m-%d %H:%M:%S')
-            seconds = (datetime.now() - created).total_seconds()
-            if seconds < 60:
-                return f"{int(seconds)}s"
-            elif seconds < 3600:
-                minutes = int(seconds // 60)
-                secs = int(seconds % 60)
-                return f"{minutes}m {secs}s"
-            else:
-                hours = int(seconds // 3600)
-                minutes = int((seconds % 3600) // 60)
-                return f"{hours}h {minutes}m"
-        except:
-            return "Unknown"
-    
-    def get_trust_level(self, completed):
-        if completed > 10:
-            return f"🏆 <b>Veteran Trader</b>"
-        elif completed > 5:
-            return f"⭐ <b>Reliable Trader</b>"
-        elif completed > 2:
-            return f"📈 <b>Intermediate</b>"
-        elif completed > 0:
-            return f"🌱 <b>Beginner</b>"
-        else:
-            return f"🆕 <b>New User</b>"
-    
-    def is_group_admin(self, chat_id, user_id):
-        try:
-            url = f"{TELEGRAM_API}/getChatAdministrators"
-            params = {
-                "chat_id": chat_id
-            }
-            response = requests.get(url, params=params, timeout=10)
-            data = response.json()
             
-            if data.get("ok"):
-                admins = data.get("result", [])
-                for admin in admins:
-                    if admin.get("user", {}).get("id") == user_id:
-                        print(f"✅ User {user_id} is a GROUP ADMIN")
-                        return True
-            
-            print(f"❌ User {user_id} is NOT a group admin")
-            return False
-        except Exception as e:
-            print(f"❌ Error checking admin status: {e}")
-            return False
-    
-    def create_deal_keyboard(self, deal_id):
-        keyboard = {
-            "inline_keyboard": [
-                [
-                    {"text": f"{Emoji.APPROVE} Approve Deal", "callback_data": f"approve_{deal_id}"},
-                    {"text": f"{Emoji.REJECT} Reject Deal", "callback_data": f"reject_{deal_id}"}
-                ]
-            ]
+            let adminHtml = '';
+            sortedAdmins.forEach((admin, index) => {
+                const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : '👤';
+                adminHtml += `
+                    <div class="admin-item">
+                        <div style="display: flex; align-items: center;">
+                            <span class="admin-rank">${medal}</span>
+                            <div>
+                                <span class="admin-name">${admin.name}</span>
+                                ${admin.refunded > 0 ? '<span class="badge">' + admin.refunded + ' refund</span>' : ''}
+                            </div>
+                        </div>
+                        <div class="admin-stats">
+                            ${admin.deals} deals • $${admin.usd} USD • ${admin.etb} ETB
+                        </div>
+                    </div>
+                `;
+            });
+            document.getElementById('adminList').innerHTML = adminHtml;
         }
-        return json.dumps(keyboard)
-    
-    def create_active_deal_keyboard(self, deal_id):
-        keyboard = {
-            "inline_keyboard": [
-                [
-                    {"text": f"{Emoji.RELEASE_FUNDS} RELEASE FUNDS", "callback_data": f"release_{deal_id}"},
-                    {"text": f"{Emoji.REFUND_BTN} REFUND", "callback_data": f"request_refund_{deal_id}"}
-                ]
-            ]
+
+        // Switch leaderboard sort
+        function switchLeaderboard(sortBy) {
+            currentSort = sortBy;
+            
+            // Update active tab
+            document.querySelectorAll('.admin-tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            event.target.classList.add('active');
+            
+            updateAdminLeaderboard();
         }
-        return json.dumps(keyboard)
-    
-    def create_release_keyboard(self, request_id):
-        keyboard = {
-            "inline_keyboard": [
-                [
-                    {"text": f"{Emoji.AGREE_BTN} Agree to Release", "callback_data": f"agree_{request_id}"},
-                    {"text": f"{Emoji.DISAGREE_BTN} Disagree", "callback_data": f"disagree_{request_id}"}
-                ]
-            ]
+
+        // Send command to bot
+        function sendCommand(command) {
+            Telegram.sendData(JSON.stringify({
+                command: command,
+                timestamp: new Date().toISOString()
+            }));
+            
+            // Show feedback
+            Telegram.showAlert(`Command ${command} sent to bot!`);
         }
-        return json.dumps(keyboard)
-    
-    def create_refund_keyboard(self, request_id):
-        keyboard = {
-            "inline_keyboard": [
-                [
-                    {"text": f"{Emoji.APPROVE} Approve Refund", "callback_data": f"approve_refund_{request_id}"},
-                    {"text": f"{Emoji.REJECT} Reject Refund", "callback_data": f"reject_refund_{request_id}"}
-                ]
-            ]
+
+        // Set theme
+        function setTheme(theme) {
+            document.documentElement.setAttribute('data-theme', theme);
+            localStorage.setItem('dva_theme', theme);
         }
-        return json.dumps(keyboard)
-    
-    def create_seller_refund_keyboard(self, request_id):
-        keyboard = {
-            "inline_keyboard": [
-                [
-                    {"text": f"{Emoji.AGREE_BTN} Agree to Refund", "callback_data": f"seller_agree_refund_{request_id}"},
-                    {"text": f"{Emoji.DISAGREE_BTN} Disagree", "callback_data": f"seller_disagree_refund_{request_id}"}
-                ]
-            ]
-        }
-        return json.dumps(keyboard)
-    
-    def create_command_center_keyboard(self):
-        keyboard = {
-            "inline_keyboard": [
-                [
-                    {"text": "📊 AI POWERED DASHBOARD", "web_app": {"url": WEB_APP_URL}}
-                ],
-                [
-                    {"text": f"{Emoji.BASIC} Basic Commands", "callback_data": "cmd_basic"},
-                    {"text": f"{Emoji.ADMIN} Admin Commands", "callback_data": "cmd_admin"}
-                ],
-                [
-                    {"text": f"{Emoji.RELEASE_SYS} Release System", "callback_data": "cmd_release"},
-                    {"text": f"{Emoji.CURRENCY} Currencies", "callback_data": "cmd_currency"}
-                ],
-                [
-                    {"text": f"👮 Admin Stats (/mee)", "callback_data": "cmd_mee"},
-                    {"text": f"{Emoji.HOWTO} How to Use", "callback_data": "cmd_howto"}
-                ],
-                [
-                    {"text": f"{Emoji.DEVELOPER} Developer", "callback_data": "cmd_developer"}
-                ]
-            ]
-        }
-        return json.dumps(keyboard)
-    
-    def create_leaderboard_keyboard(self):
-        keyboard = {
-            "inline_keyboard": [
-                [
-                    {"text": f"{Emoji.BUYER} Top Buyers", "callback_data": "leaderboard_buyers"},
-                    {"text": f"{Emoji.SELLER} Top Sellers", "callback_data": "leaderboard_sellers"}
-                ],
-                [
-                    {"text": f"{Emoji.TROPHY} Full Leaderboard", "callback_data": "leaderboard_full"}
-                ]
-            ]
-        }
-        return json.dumps(keyboard)
-    
-    # ===================== COMMAND HANDLER =====================
-    def handle_command(self, chat_id, user_id, username, text, message):
-        cmd = text.split()[0].lower()
-        
-        db = self.db_manager.get_group(chat_id)
-        
-        admin_commands = ["/deal", "/close", "/cancel", "/refund", "/status", "/edit", 
-                          "/currency", "/link", "/unlink", "/channel", "/export", "/import", 
-                          "/ck", "/restart", "/mee", "/st"]
-        
-        if cmd in admin_commands and cmd != "/dvafilters":
-            if not self.is_group_admin(chat_id, user_id) and str(user_id) != MAIN_ADMIN_ID:
-                self.send_message(chat_id, f"{Emoji.CANCELLED} This command is only for GROUP ADMINS!")
-                return
-        
-        if cmd == "/start":
-            self.cmd_start(db, chat_id, username)
-        elif cmd == "/form":
-            self.cmd_form(chat_id)
-        elif cmd == "/help":
-            self.cmd_help(db, chat_id)
-        elif cmd == "/ping":
-            self.cmd_ping(chat_id)
-        elif cmd == "/status":
-            self.cmd_status(db, chat_id, user_id)
-        elif cmd == "/me":
-            self.cmd_me(db, chat_id, user_id, username)
-        elif cmd == "/mee":
-            self.cmd_mee(db, chat_id, user_id, username)
-        elif cmd == "/top":
-            self.cmd_top(db, chat_id)
-        elif cmd == "/deal":
-            self.cmd_deal(chat_id, user_id)
-        elif cmd == "/close":
-            self.cmd_close(db, chat_id, user_id, username, message)
-        elif cmd == "/cancel":
-            self.cmd_cancel(db, chat_id, user_id, username, message)
-        elif cmd == "/refund":
-            self.cmd_refund(db, chat_id, user_id, username, message)
-        elif cmd == "/refundrequest":
-            self.cmd_refundrequest(db, chat_id, user_id, username, message)
-        elif cmd == "/release":
-            self.cmd_release(db, chat_id, user_id, username, message)
-        elif cmd == "/edit":
-            self.cmd_edit(db, chat_id, user_id, text, message)
-        elif cmd == "/currency":
-            self.cmd_currency(db, chat_id, user_id)
-        elif cmd == "/link":
-            self.cmd_link(db, chat_id, user_id, text)
-        elif cmd == "/unlink":
-            self.cmd_unlink(db, chat_id, user_id)
-        elif cmd == "/channel":
-            self.cmd_channel(db, chat_id, user_id)
-        elif cmd == "/export":
-            self.cmd_export(db, chat_id, user_id)
-        elif cmd == "/ck":
-            self.cmd_ck(db, chat_id, user_id)
-        elif cmd == "/restart":
-            self.cmd_restart(db, chat_id, user_id, text, message)
-        elif cmd == "/st":
-            self.cmd_st(db, chat_id, user_id, text)
-        else:
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Unknown command. Use /start to see Command Center")
-    
-    # ===================== COMMAND FUNCTIONS =====================
-    def cmd_start(self, db, chat_id, username):
-        welcome_text = f"""
-{Emoji.BOT} <b>DVA Command Center v20.0</b> {Emoji.BOT}
 
-{Emoji.WELCOME} <b>Welcome, {username}!</b>
+        // Load saved theme
+        const savedTheme = localStorage.getItem('dva_theme') || 'light';
+        document.documentElement.setAttribute('data-theme', savedTheme);
 
-{Emoji.COMMAND} <b>Select a category below to explore 45+ commands:</b>
-        """
+        // Initial update
+        updateDashboard();
         
-        keyboard = self.create_command_center_keyboard()
-        self.send_message(chat_id, welcome_text, reply_markup=keyboard)
-    
-    def cmd_help(self, db, chat_id):
-        self.cmd_start(db, chat_id, "User")
-    
-    def cmd_top(self, db, chat_id):
-        text = self.get_buyers_leaderboard_text(db)
-        keyboard = self.create_leaderboard_keyboard()
-        self.send_message(chat_id, text, reply_markup=keyboard)
-    
-    def get_buyers_leaderboard_text(self, db):
-        buyers = {}
-        for deal_id, deal in db.data['deals'].items():
-            if deal.get('status') == 'completed':
-                buyer = deal.get('buyer', 'Unknown')
-                if buyer.startswith('@'):
-                    buyer = buyer[1:]
-                buyers[buyer] = buyers.get(buyer, 0) + 1
-        
-        top_buyers = sorted(buyers.items(), key=lambda x: x[1], reverse=True)[:25]
-        
-        text = f"{Emoji.TROPHY} <b>Top 25 Buyers</b> {Emoji.TROPHY}\n\n"
-        if top_buyers:
-            for i, (buyer, deals) in enumerate(top_buyers, 1):
-                medal = {1: f"{Emoji.GOLD} ", 2: f"{Emoji.SILVER} ", 3: f"{Emoji.BRONZE} "}.get(i, f"{i}. ")
-                text += f"{medal}@{buyer} – {deals} deal{'s' if deals > 1 else ''}\n"
-        else:
-            text += "📭 No buyers yet\n"
-        return text
-    
-    def get_sellers_leaderboard_text(self, db):
-        sellers = {}
-        for deal_id, deal in db.data['deals'].items():
-            if deal.get('status') == 'completed':
-                seller = deal.get('seller', 'Unknown')
-                if seller.startswith('@'):
-                    seller = seller[1:]
-                sellers[seller] = sellers.get(seller, 0) + 1
-        
-        top_sellers = sorted(sellers.items(), key=lambda x: x[1], reverse=True)[:25]
-        
-        text = f"{Emoji.TROPHY} <b>Top 25 Sellers</b> {Emoji.TROPHY}\n\n"
-        if top_sellers:
-            for i, (seller, deals) in enumerate(top_sellers, 1):
-                medal = {1: f"{Emoji.GOLD} ", 2: f"{Emoji.SILVER} ", 3: f"{Emoji.BRONZE} "}.get(i, f"{i}. ")
-                text += f"{medal}@{seller} – {deals} deal{'s' if deals > 1 else ''}\n"
-        else:
-            text += "📭 No sellers yet\n"
-        return text
-    
-    # ===================== /me - FOR ALL USERS (Buyers & Sellers) =====================
-    def cmd_me(self, db, chat_id, user_id, username):
-        """Show user's personal statistics - Works for Buyers and Sellers"""
-        user_stats = db.get_user_stats(username)
-        
-        stats_text = f"""
-📊 <b>Your Personal Stats (This Group)</b>
+        // Auto-refresh every 30 seconds
+        setInterval(updateDashboard, 30000);
 
-👤 <b>Username:</b> @{username}
-
-<b>📈 AS TRADER:</b>
-• Total Deals: <b>{user_stats['total_participation']}</b>
-• As Buyer: <b>{user_stats['as_buyer']}</b> deals
-• As Seller: <b>{user_stats['as_seller']}</b> deals
-
-<b>💰 YOUR VOLUME:</b>
-• Total ETB: <b>{user_stats['total_etb']:,.0f} ETB</b> (from {user_stats['etb_deals']} deals)
-• Total USD: <b>${user_stats['total_usd']:,.2f} USD</b> (from {user_stats['usd_deals']} deals)
-
-<b>⭐ TRUST LEVEL:</b> {self.get_trust_level(user_stats['completed'])}
-
-⏰ <b>Last Updated:</b> {datetime.now().strftime('%Y-%m-%d %H:%M')}
-        """
-        
-        self.send_message(chat_id, stats_text)
-    
-    # ===================== /mee - FOR ADMINS ONLY (Detailed Stats) =====================
-    def cmd_mee(self, db, chat_id, user_id, username):
-        """Show detailed admin statistics - COMPLETED, CANCELLED, REFUNDED deals with amounts"""
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} This command is only for GROUP ADMINS!")
-            return
-        
-        admin_name = f"@{username}" if not username.startswith('@') else username
-        
-        completed_deals = 0
-        completed_etb = 0
-        completed_usd = 0
-        
-        cancelled_deals = 0
-        cancelled_etb = 0
-        cancelled_usd = 0
-        
-        refunded_deals = 0
-        refunded_etb = 0
-        refunded_usd = 0
-        
-        active_deals = 0
-        active_etb = 0
-        active_usd = 0
-        
-        for deal_id, deal in db.data['deals'].items():
-            processed_by = deal.get('processed_by', '')
-            admin_name_in_deal = deal.get('admin_name', '')
-            
-            is_admin_deal = False
-            if processed_by and (username in processed_by or admin_name in processed_by):
-                is_admin_deal = True
-            if admin_name_in_deal and (username in admin_name_in_deal or admin_name in admin_name_in_deal):
-                is_admin_deal = True
-            
-            if not is_admin_deal:
-                continue
-            
-            amount = float(deal.get('amount', 0))
-            currency = deal.get('currency', 'USD').upper()
-            status = deal.get('status', '')
-            
-            if status == 'completed':
-                completed_deals += 1
-                if currency == 'ETB':
-                    completed_etb += amount
-                else:
-                    completed_usd += amount
-            elif status == 'cancelled':
-                cancelled_deals += 1
-                if currency == 'ETB':
-                    cancelled_etb += amount
-                else:
-                    cancelled_usd += amount
-            elif status == 'refunded':
-                refunded_deals += 1
-                if currency == 'ETB':
-                    refunded_etb += amount
-                else:
-                    refunded_usd += amount
-            elif status == 'active':
-                active_deals += 1
-                if currency == 'ETB':
-                    active_etb += amount
-                else:
-                    active_usd += amount
-        
-        total_deals_handled = completed_deals + cancelled_deals + refunded_deals + active_deals
-        total_etb_handled = completed_etb + cancelled_etb + refunded_etb + active_etb
-        total_usd_handled = completed_usd + cancelled_usd + refunded_usd + active_usd
-        
-        stats_text = f"""
-👮 <b>ADMIN STATISTICS - {admin_name}</b> 👮
-
-═══════════════════════
-
-✅ <b>COMPLETED DEALS:</b>
-• {completed_deals} deals completed
-• {completed_etb:,.0f} ETB
-• ${completed_usd:,.2f} USD
-
-❌ <b>CANCELLED DEALS:</b>
-• {cancelled_deals} deals cancelled
-• {cancelled_etb:,.0f} ETB
-• ${cancelled_usd:,.2f} USD
-
-💰 <b>REFUNDED DEALS:</b>
-• {refunded_deals} deals refunded
-• {refunded_etb:,.0f} ETB refunded
-• ${refunded_usd:,.2f} USD refunded
-
-⚡ <b>ACTIVE DEALS:</b>
-• {active_deals} deals active
-• {active_etb:,.0f} ETB in progress
-• ${active_usd:,.2f} USD in progress
-
-═══════════════════════
-
-📊 <b>TOTAL SUMMARY:</b>
-• Total Deals Handled: <b>{total_deals_handled}</b>
-• Total ETB Processed: <b>{total_etb_handled:,.0f} ETB</b>
-• Total USD Processed: <b>${total_usd_handled:,.2f} USD</b>
-
-⏰ <b>Last Updated:</b> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-👨‍💻 <b>Developer:</b> {DEVELOPER}
-        """
-        
-        self.send_message(chat_id, stats_text)
-        print(f"📊 Admin {admin_name} viewed their stats with /mee")
-    
-    # ===================== /status - WITH ADMIN STATS =====================
-    def cmd_status(self, db, chat_id, user_id):
-        """Show beautiful bot statistics with per-admin stats"""
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only command.")
-            return
-        
-        stats = db.data['stats']
-        
-        total_completed_deals = stats.get('completed_deals', 0)
-        total_etb = stats.get('total_etb', 0)
-        total_usd = stats.get('total_usd', 0)
-        
-        refunded_deals = stats.get('refunded_deals', 0)
-        refunded_etb = stats.get('refunded_etb', 0)
-        refunded_usd = stats.get('refunded_usd', 0)
-        
-        active_deals_count = 0
-        active_etb = 0
-        active_usd = 0
-        
-        for deal_id, deal in db.data['deals'].items():
-            if deal.get('status') == 'active':
-                active_deals_count += 1
-                amount = float(deal.get('amount', 0))
-                currency = deal.get('currency', 'USD').upper()
-                
-                if currency == 'ETB':
-                    active_etb += amount
-                elif currency == 'USD':
-                    active_usd += amount
-        
-        status_text = f"""
-✅ <b>Dva Bot Status</b> ✅
-
-<b>Bot Status:</b> ONLINE ✔
-
-✅ <b>Total Completed Deals:</b>
-• {total_completed_deals} deals, {total_etb:,.0f} ETB
-• {total_completed_deals} deals, ${total_usd:,.2f} USD
-
-💰 <b>Refunded Deals:</b>
-• {refunded_deals} deals, {refunded_etb:,.0f} ETB refunded
-• {refunded_deals} deals, ${refunded_usd:,.2f} USD refunded
-
-⚡ <b>Active Deals:</b>
-• {active_deals_count} deals, {active_etb:,.0f} ETB
-• {active_deals_count} deals, ${active_usd:,.2f} USD
-"""
-        
-        admin_stats = stats.get('admin_stats', {})
-        if admin_stats:
-            status_text += f"\n👮 <b>Admin Statistics:</b>\n"
-            sorted_admins = sorted(admin_stats.items(), key=lambda x: x[1].get('total_deals', 0), reverse=True)
-            
-            for admin, admin_data in sorted_admins:
-                admin_deals = admin_data.get('total_deals', 0)
-                admin_etb = admin_data.get('total_etb', 0)
-                admin_usd = admin_data.get('total_usd', 0)
-                admin_refunded = admin_data.get('refunded_deals', 0)
-                
-                admin_name = admin if admin.startswith('@') else f"@{admin}"
-                admin_line = f"• {admin_name}: {admin_deals} deals"
-                
-                if admin_etb > 0:
-                    admin_line += f", {admin_etb:,.0f} ETB"
-                if admin_usd > 0:
-                    admin_line += f", ${admin_usd:,.2f} USD"
-                if admin_refunded > 0:
-                    admin_line += f", {admin_refunded} refunded"
-                
-                status_text += admin_line + "\n"
-        
-        status_text += f"""
-⏰ <b>Last Updated:</b> {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}
-👨‍💻 <b>Developer:</b> {DEVELOPER}
-        """
-        
-        self.send_message(chat_id, status_text)
-    
-    # ===================== PROCESS CALLBACK QUERY =====================
-    def process_callback_query(self, callback_query):
-        try:
-            data = callback_query["data"]
-            user_id = callback_query["from"]["id"]
-            username = callback_query["from"].get("username", "User")
-            chat_id = callback_query["message"]["chat"]["id"]
-            message_id = callback_query["message"]["message_id"]
-            callback_id = callback_query["id"]
-            
-            print(f"🔘 {username} in Group {chat_id} clicked: {data}")
-            
-            db = self.db_manager.get_group(chat_id)
-            
-            if data == "leaderboard_buyers":
-                self.answer_callback(callback_id, "📊 Top Buyers", False)
-                text = self.get_buyers_leaderboard_text(db)
-                keyboard = self.create_leaderboard_keyboard()
-                self.edit_message(chat_id, message_id, text, reply_markup=keyboard)
-            
-            elif data == "leaderboard_sellers":
-                self.answer_callback(callback_id, "📊 Top Sellers", False)
-                text = self.get_sellers_leaderboard_text(db)
-                keyboard = self.create_leaderboard_keyboard()
-                self.edit_message(chat_id, message_id, text, reply_markup=keyboard)
-            
-            elif data == "leaderboard_full":
-                self.answer_callback(callback_id, "🏆 Full Leaderboard", False)
-                text = "Full leaderboard coming soon!"
-                self.edit_message(chat_id, message_id, text)
-            
-            elif data == "cmd_basic":
-                self.answer_callback(callback_id, "📋 Basic Commands", False)
-                text = self.get_basic_commands_text()
-                self.edit_message(chat_id, message_id, text, reply_markup=self.create_command_center_keyboard())
-            
-            elif data == "cmd_admin":
-                self.answer_callback(callback_id, "🔧 Admin Commands", False)
-                if self.is_group_admin(chat_id, user_id):
-                    text = self.get_admin_commands_text()
-                    self.edit_message(chat_id, message_id, text, reply_markup=self.create_command_center_keyboard())
-                else:
-                    self.answer_callback(callback_id, "⛔ Admin only!", True)
-            
-            elif data == "cmd_release":
-                self.answer_callback(callback_id, "🔄 Release System", False)
-                text = self.get_release_system_text()
-                self.edit_message(chat_id, message_id, text, reply_markup=self.create_command_center_keyboard())
-            
-            elif data == "cmd_currency":
-                self.answer_callback(callback_id, "💰 Currencies", False)
-                text = self.get_currencies_text()
-                self.edit_message(chat_id, message_id, text, reply_markup=self.create_command_center_keyboard())
-            
-            elif data == "cmd_howto":
-                self.answer_callback(callback_id, "📘 How to Use", False)
-                text = self.get_howto_text()
-                self.edit_message(chat_id, message_id, text, reply_markup=self.create_command_center_keyboard())
-            
-            elif data == "cmd_mee":
-                self.answer_callback(callback_id, "👮 Admin Stats", False)
-                if self.is_group_admin(chat_id, user_id):
-                    self.cmd_mee(db, chat_id, user_id, username)
-                else:
-                    self.answer_callback(callback_id, "⛔ Admin only!", True)
-            
-            elif data == "cmd_developer":
-                self.answer_callback(callback_id, "👨‍💻 Developer", False)
-                text = self.get_developer_text()
-                self.edit_message(chat_id, message_id, text, reply_markup=self.create_command_center_keyboard())
-            
-            elif data.startswith("approve_"):
-                deal_id = data[8:]
-                self.approve_deal(db, chat_id, user_id, username, deal_id, message_id, callback_id)
-            
-            elif data.startswith("reject_"):
-                deal_id = data[7:]
-                self.reject_deal(db, chat_id, user_id, username, deal_id, message_id, callback_id)
-            
-            elif data.startswith("agree_"):
-                request_id = data[6:]
-                self.handle_buyer_agree(db, chat_id, user_id, username, request_id, message_id, callback_id)
-            
-            elif data.startswith("disagree_"):
-                request_id = data[9:]
-                self.handle_buyer_disagree(db, chat_id, user_id, username, request_id, message_id, callback_id)
-            
-            elif data.startswith("close_"):
-                deal_id = data[6:]
-                self.handle_admin_close(db, chat_id, user_id, username, deal_id, message_id, callback_id)
-            
-            elif data.startswith("cancel_"):
-                deal_id = data[7:]
-                self.handle_admin_cancel(db, chat_id, user_id, username, deal_id, message_id, callback_id)
-            
-            elif data.startswith("approve_refund_"):
-                request_id = data[15:]
-                self.handle_approve_refund(db, chat_id, user_id, username, request_id, message_id, callback_id)
-            
-            elif data.startswith("reject_refund_"):
-                request_id = data[14:]
-                self.handle_reject_refund(db, chat_id, user_id, username, request_id, message_id, callback_id)
-            
-            elif data.startswith("seller_agree_refund_"):
-                request_id = data[20:]
-                self.handle_seller_agree_refund(db, chat_id, user_id, username, request_id, message_id, callback_id)
-            
-            elif data.startswith("seller_disagree_refund_"):
-                request_id = data[23:]
-                self.handle_seller_disagree_refund(db, chat_id, user_id, username, request_id, message_id, callback_id)
-            
-            elif data.startswith("release_"):
-                deal_id = data[8:]
-                self.handle_release_button(db, chat_id, user_id, username, deal_id, message_id, callback_id, callback_query)
-            
-            elif data.startswith("request_refund_"):
-                deal_id = data[15:]
-                self.handle_refund_button(db, chat_id, user_id, username, deal_id, message_id, callback_id, callback_query)
-                
-        except Exception as e:
-            print(f"❌ Callback error: {e}")
-    
-    def get_basic_commands_text(self):
-        return f"""
-{Emoji.BASIC} <b>Basic Commands</b> {Emoji.BASIC}
-
-{Emoji.USER} <b>USER COMMANDS:</b>
-
-{Emoji.DEAL} <code>/form</code> - Get deal reporting template
-{Emoji.HELP} <code>/help</code> - Show help and instructions
-{Emoji.RELEASE} <code>/release</code> - Request fund release
-{Emoji.REFUND_REQUEST} <code>/refundrequest</code> - Request refund
-{Emoji.USER} <code>/me</code> - View your personal statistics
-{Emoji.TROPHY} <code>/top</code> - View leaderboard
-{Emoji.ACTIVE} <code>/ping</code> - Check if bot is online
-"""
-    
-    def get_admin_commands_text(self):
-        return f"""
-{Emoji.ADMIN} <b>Admin Commands</b> {Emoji.ADMIN}
-
-{Emoji.WARNING} <b>ADMIN ONLY!</b>
-
-{Emoji.APPROVE} <code>/deal</code> - Activate a deal
-{Emoji.CLOSE} <code>/close</code> - Complete a deal
-{Emoji.CANCEL} <code>/cancel</code> - Cancel a deal
-{Emoji.REFUND_BTN} <code>/refund</code> - Refund a deal
-{Emoji.STATS_ICON} <code>/status</code> - View bot statistics
-✏️ <code>/edit</code> - Edit deal amount
-{Emoji.CURRENCY} <code>/currency</code> - View currency statistics
-👮 <code>/mee</code> - View your admin statistics
-{Emoji.CHANNEL} <code>/link</code> - Link channel
-{Emoji.CHANNEL} <code>/unlink</code> - Unlink channel
-✅ <code>/ck</code> - Check completed deals
-🔄 <code>/restart</code> - Restart cancelled deal
-{Emoji.CROWN} <code>/st</code> - [MAIN ADMIN ONLY] Add stats
-"""
-    
-    def get_release_system_text(self):
-        return f"""
-{Emoji.RELEASE_SYS} <b>Release System</b> {Emoji.RELEASE_SYS}
-
-<b>STEP BY STEP GUIDE:</b>
-
-1️⃣ Admin approves deal → ACTIVE
-2️⃣ Seller delivers item
-3️⃣ Seller clicks "RELEASE FUNDS"
-4️⃣ Buyer clicks "Agree"
-5️⃣ Admin uses /close to complete
-"""
-    
-    def get_currencies_text(self):
-        return f"""
-{Emoji.CURRENCY} <b>Supported Currencies</b> {Emoji.CURRENCY}
-
-💵 USD - $50 or 50 USD
-🇪🇹 ETB - 1500 ETB
-💶 EUR - €45 or 45 EUR
-💷 GBP - £30 or 30 GBP
-🇨🇦 CAD - C$60 or 60 CAD
-🇦🇺 AUD - A$70 or 70 AUD
-"""
-    
-    def get_howto_text(self):
-        return f"""
-{Emoji.HOWTO} <b>How to Use DVA Bot</b> {Emoji.HOWTO}
-
-<b>📝 REPORT DEAL:</b>
-<code>@admin
-Seller: @user
-Buyer: @user
-Amount: $50 USD
-Item: Product</code>
-
-<b>🔄 RELEASE:</b> Seller clicks button → Buyer agrees → Admin /close
-
-<b>💰 REFUND:</b> Buyer clicks button → Seller agrees → Admin approves
-"""
-    
-    def get_developer_text(self):
-        return f"""
-{Emoji.DEVELOPER} <b>Developer Information</b> {Emoji.DEVELOPER}
-
-<b>🤖 Bot:</b> DVA ESCROW BOT
-<b>👨‍💻 Developer:</b> {DEVELOPER}
-<b>📅 Version:</b> 20.0.0
-
-<b>📞 Contact:</b>
-• Telegram: {DEVELOPER}
-• Channel: @EscrowOrdva_proof
-
-<b>❤️ Thank you for using DVA Bot!</b>
-"""
-    
-    # ===================== PROCESS MESSAGE =====================
-    def process_message(self, message):
-        try:
-            chat_id = message["chat"]["id"]
-            user_id = message["from"]["id"]
-            username = message["from"].get("username", message["from"].get("first_name", "User"))
-            text = message.get("text", "").strip()
-            
-            print(f"📨 {username} in Group {chat_id}: {text[:50]}...")
-            
-            if text.startswith("/"):
-                self.handle_command(chat_id, user_id, username, text, message)
-            elif "@admin" in text.lower():
-                self.handle_deal_form(chat_id, user_id, username, text, message)
-        except Exception as e:
-            print(f"❌ Error: {e}")
-    
-    # ===================== DEAL FORM HANDLER =====================
-    def handle_deal_form(self, chat_id, user_id, username, text, message):
-        db = self.db_manager.get_group(chat_id)
-        
-        lines = [line.strip() for line in text.strip().split('\n') if line.strip()]
-        
-        if not lines or '@admin' not in lines[0].lower():
-            return
-        
-        data = {
-            'chat_id': str(chat_id),
-            'user_id': str(user_id),
-            'reporter': username,
-            'item': 'Item/Service',
-            'currency': 'USD',
-            'refund_method': 'Original Payment',
-            'refund_reason': 'Not specified'
-        }
-        
-        for line in lines[1:]:
-            if ':' in line:
-                key, value = line.split(':', 1)
-                key = key.strip().lower()
-                value = value.strip()
-                
-                if 'seller' in key:
-                    data['seller'] = value
-                elif 'buyer' in key:
-                    data['buyer'] = value
-                elif 'amount' in key:
-                    try:
-                        amount_str = value.replace(',', '').strip()
-                        if '$' in amount_str:
-                            data['currency'] = 'USD'
-                            amount_str = amount_str.replace('$', '').strip()
-                        elif 'ETB' in amount_str.upper():
-                            data['currency'] = 'ETB'
-                            amount_str = amount_str.upper().replace('ETB', '').strip()
-                        
-                        parts = amount_str.split()
-                        if parts:
-                            data['amount'] = float(parts[0])
-                    except:
-                        data['amount'] = 0.0
-                elif 'item' in key:
-                    data['item'] = value
-        
-        if 'seller' in data and 'buyer' in data and 'amount' in data:
-            deal_id = db.create_deal(data)
-            db.add_admin(user_id)
-            
-            amount_display = self.format_amount(data['amount'], data.get('currency', 'USD'))
-            
-            report_text = f"""
-{Emoji.REPORT} <b>New Deal Report</b>
-
-<b>Seller:</b> {data['seller']}
-<b>Buyer:</b> {data['buyer']}
-<b>Amount:</b> {amount_display}
-<b>Item:</b> {data['item']}
-
-<i>Click Approve to activate</i>
-            """
-            
-            keyboard = self.create_deal_keyboard(deal_id)
-            self.send_message(chat_id, report_text, reply_markup=keyboard)
-            
-            self.send_message(chat_id, f"{Emoji.SENT} Report sent to admins...")
-            print(f"✅ Deal #{deal_id} created")
-    
-    # ===================== APPROVE DEAL =====================
-    def approve_deal(self, db, chat_id, user_id, username, deal_id, message_id, callback_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.answer_callback(callback_id, f"{Emoji.CANCELLED} Only GROUP ADMINS can approve deals!", True)
-            return
-        
-        deal = db.get_deal(deal_id)
-        if not deal:
-            self.answer_callback(callback_id, "❌ Deal not found.", True)
-            return
-        
-        deal['admin_name'] = f"@{username}"
-        deal['processed_by'] = username
-        deal['activated_at'] = datetime.now().strftime('%Y-%m-%d %H:%M:%S')
-        
-        db.data['deals'][deal_id] = deal
-        db.update_deal_status(deal_id, 'active', username)
-        
-        amount_display = self.format_amount(deal['amount'], deal.get('currency', 'USD'))
-        
-        activation_text = f"""
-{Emoji.COMPLETED} <b>DEAL ACTIVATED!</b>
-
-{Emoji.TRADE} <b>Trade ID:</b> #{deal_id}
-
-{Emoji.BUYER} <b>Buyer:</b> {deal['buyer']}
-{Emoji.SELLER} <b>Seller:</b> {deal['seller']}
-{Emoji.AMOUNT} <b>Amount:</b> {amount_display}
-{Emoji.ITEM} <b>Item:</b> {deal['item']}
-
-{Emoji.ADMIN} <b>Escrowed By:</b> @{username}
-
-<b>Actions:</b>
-• {Emoji.SELLER} Click "RELEASE FUNDS" after delivery
-• {Emoji.BUYER} Click "REFUND" to request refund
-        """
-        
-        keyboard = self.create_active_deal_keyboard(deal_id)
-        self.send_message(chat_id, activation_text, reply_markup=keyboard)
-        
-        self.edit_message(chat_id, message_id, f"{Emoji.APPROVE} <b>APPROVED by @{username}</b>\nDeal ID: #{deal_id}")
-        self.answer_callback(callback_id, "✅ Deal activated!", False)
-    
-    def reject_deal(self, db, chat_id, user_id, username, deal_id, message_id, callback_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.answer_callback(callback_id, f"{Emoji.CANCELLED} Only GROUP ADMINS can reject deals!", True)
-            return
-        
-        db.update_deal_status(deal_id, 'cancelled', username)
-        self.edit_message(chat_id, message_id, f"{Emoji.REJECT} <b>REJECTED by @{username}</b>\nDeal ID: #{deal_id}")
-        self.answer_callback(callback_id, "❌ Deal rejected.", False)
-    
-    # ===================== RELEASE BUTTON =====================
-    def handle_release_button(self, db, chat_id, user_id, username, deal_id, message_id, callback_id, callback_query):
-        deal = db.get_deal(deal_id)
-        if not deal:
-            self.answer_callback(callback_id, "❌ Deal not found.", True)
-            return
-        
-        self.answer_callback(callback_id, "✅ Release request sent!", False)
-        original_text = callback_query["message"]["text"]
-        self.edit_message(chat_id, message_id, original_text, reply_markup=None)
-        self.cmd_release(db, chat_id, user_id, username, {"reply_to_message": {"text": f"#{deal_id}"}})
-    
-    def handle_refund_button(self, db, chat_id, user_id, username, deal_id, message_id, callback_id, callback_query):
-        deal = db.get_deal(deal_id)
-        if not deal:
-            self.answer_callback(callback_id, "❌ Deal not found.", True)
-            return
-        
-        self.answer_callback(callback_id, "✅ Refund request sent!", False)
-        original_text = callback_query["message"]["text"]
-        self.edit_message(chat_id, message_id, original_text, reply_markup=None)
-        self.cmd_refundrequest(db, chat_id, user_id, username, {"reply_to_message": {"text": f"#{deal_id}"}, "text": "/refundrequest"})
-    
-    # ===================== RELEASE COMMAND =====================
-    def cmd_release(self, db, chat_id, user_id, username, message):
-        if "reply_to_message" not in message:
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Reply to an active deal message.")
-            return
-        
-        replied_text = message["reply_to_message"].get("text", "")
-        match = re.search(r'#DVA\d+', replied_text)
-        if not match:
-            self.send_message(chat_id, f"{Emoji.CANCELLED} No deal ID found.")
-            return
-        
-        deal_id = match.group(0).replace('#', '')
-        deal = db.get_deal(deal_id)
-        
-        if not deal or deal.get('status') != 'active':
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Deal not active.")
-            return
-        
-        request_id, _ = db.create_release_request(deal_id, f"@{username}", deal.get('buyer', '@Buyer'), deal.get('admin_name', '@Admin'))
-        amount_display = self.format_amount(deal.get('amount', 0), deal.get('currency', 'USD'))
-        
-        release_text = f"""
-{Emoji.RELEASE} <b>Release Request</b>
-
-Seller @{username} requests release for #{deal_id}
-
-{Emoji.AMOUNT} <b>Amount:</b> {amount_display}
-
-Buyer {deal.get('buyer')}, please click below:
-        """
-        
-        keyboard = self.create_release_keyboard(request_id)
-        self.send_message(chat_id, release_text, reply_markup=keyboard)
-    
-    def cmd_refundrequest(self, db, chat_id, user_id, username, message):
-        if "reply_to_message" not in message:
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Reply to an active deal message.")
-            return
-        
-        replied_text = message["reply_to_message"].get("text", "")
-        match = re.search(r'#DVA\d+', replied_text)
-        if not match:
-            self.send_message(chat_id, f"{Emoji.CANCELLED} No deal ID found.")
-            return
-        
-        deal_id = match.group(0).replace('#', '')
-        deal = db.get_deal(deal_id)
-        
-        if not deal:
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Deal not found.")
-            return
-        
-        request_id, _ = db.create_refund_request(deal_id, f"@{username}", deal.get('admin_name', '@Admin'), "Buyer requested refund")
-        amount_display = self.format_amount(deal.get('amount', 0), deal.get('currency', 'USD'))
-        
-        refund_text = f"""
-{Emoji.REFUND_REQUEST} <b>Refund Request</b>
-
-Buyer @{username} requests refund for #{deal_id}
-
-{Emoji.AMOUNT} <b>Amount:</b> {amount_display}
-
-Seller {deal.get('seller')}, please decide:
-        """
-        
-        keyboard = self.create_seller_refund_keyboard(request_id)
-        self.send_message(chat_id, refund_text, reply_markup=keyboard)
-    
-    def handle_buyer_agree(self, db, chat_id, user_id, username, request_id, message_id, callback_id):
-        request = db.get_release_request(request_id)
-        if not request:
-            self.answer_callback(callback_id, "❌ Request not found.", True)
-            return
-        
-        db.update_release_request(request_id, 'agree', f"@{username}")
-        amount_display = self.format_amount(request['amount'], request['currency'])
-        
-        text = f"""
-{Emoji.AGREE} <b>Mutual Agreement Reached</b>
-
-Buyer @{username} agreed to release #{request['deal_id']}
-
-{Emoji.AMOUNT} <b>Amount:</b> {amount_display}
-
-Admin {request['admin_username']} can now /close
-        """
-        
-        self.edit_message(chat_id, message_id, text, reply_markup=None)
-        self.answer_callback(callback_id, "✅ You agreed!", False)
-    
-    def handle_buyer_disagree(self, db, chat_id, user_id, username, request_id, message_id, callback_id):
-        request = db.get_release_request(request_id)
-        if not request:
-            self.answer_callback(callback_id, "❌ Request not found.", True)
-            return
-        
-        db.update_release_request(request_id, 'disagree', f"@{username}")
-        self.edit_message(chat_id, message_id, f"{Emoji.DISAGREE} Buyer disagreed", reply_markup=None)
-        self.answer_callback(callback_id, "❌ You disagreed", True)
-    
-    def handle_seller_agree_refund(self, db, chat_id, user_id, username, request_id, message_id, callback_id):
-        request = db.get_refund_request(request_id)
-        if not request:
-            self.answer_callback(callback_id, "❌ Request not found.", True)
-            return
-        
-        db.update_refund_request(request_id, 'seller_approved', username)
-        self.edit_message(chat_id, message_id, f"{Emoji.AGREE} Seller agreed to refund", reply_markup=None)
-        
-        admin_notice = f"""
-{Emoji.REFUND_REQUEST} <b>Seller Approved Refund</b>
-
-Deal: #{request['deal_id']}
-Seller: @{username} agreed
-
-Admin please process:
-        """
-        
-        keyboard = self.create_refund_keyboard(request_id)
-        self.send_message(chat_id, admin_notice, reply_markup=keyboard)
-        self.answer_callback(callback_id, "✅ You agreed", False)
-    
-    def handle_seller_disagree_refund(self, db, chat_id, user_id, username, request_id, message_id, callback_id):
-        db.update_refund_request(request_id, 'seller_rejected', username)
-        self.edit_message(chat_id, message_id, f"{Emoji.DISAGREE} Seller rejected refund", reply_markup=None)
-        self.answer_callback(callback_id, "❌ You rejected", False)
-    
-    def handle_approve_refund(self, db, chat_id, user_id, username, request_id, message_id, callback_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.answer_callback(callback_id, "⛔ Admin only!", True)
-            return
-        
-        request = db.get_refund_request(request_id)
-        if not request:
-            self.answer_callback(callback_id, "❌ Not found", True)
-            return
-        
-        deal_id = request['deal_id']
-        deal = db.get_deal(deal_id)
-        
-        db.update_refund_request(request_id, 'approved', username)
-        db.update_deal_status(deal_id, 'refunded', username)
-        
-        # Update admin stats for refund
-        admin_name = f"@{username}"
-        if 'admin_stats' not in db.data['stats']:
-            db.data['stats']['admin_stats'] = {}
-        if admin_name not in db.data['stats']['admin_stats']:
-            db.data['stats']['admin_stats'][admin_name] = {'total_deals': 0, 'total_usd': 0, 'total_etb': 0, 'refunded_deals': 0}
-        db.data['stats']['admin_stats'][admin_name]['refunded_deals'] = db.data['stats']['admin_stats'][admin_name].get('refunded_deals', 0) + 1
-        db.save()
-        
-        amount_display = self.format_amount(deal.get('amount', 0), deal.get('currency', 'USD'))
-        
-        refund_text = f"""
-{Emoji.REFUND_BTN} <b>Deal Refunded!</b>
-
-{Emoji.ID} <b>Trade ID:</b> #{deal_id}
-{Emoji.BUYER} <b>Buyer:</b> {deal['buyer']}
-{Emoji.SELLER} <b>Seller:</b> {deal['seller']}
-{Emoji.AMOUNT} <b>Amount:</b> {amount_display} (Refunded)
-
-{Emoji.ADMIN} <b>Handled by:</b> @{username}
-
-💰 Funds returned to buyer.
-        """
-        
-        self.edit_message(chat_id, message_id, f"✅ Refund processed by @{username}", reply_markup=None)
-        self.send_message(chat_id, refund_text)
-        self.answer_callback(callback_id, f"✅ Refund processed", False)
-    
-    def handle_reject_refund(self, db, chat_id, user_id, username, request_id, message_id, callback_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.answer_callback(callback_id, "⛔ Admin only!", True)
-            return
-        
-        db.update_refund_request(request_id, 'rejected', username)
-        self.edit_message(chat_id, message_id, f"{Emoji.REJECT} Refund rejected by @{username}", reply_markup=None)
-        self.answer_callback(callback_id, "❌ Rejected", False)
-    
-    def handle_admin_close(self, db, chat_id, user_id, username, deal_id, message_id, callback_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.answer_callback(callback_id, "⛔ Admin only!", True)
-            return
-        
-        deal = db.get_deal(deal_id)
-        if not deal:
-            self.answer_callback(callback_id, "❌ Not found", True)
-            return
-        
-        # Update admin stats
-        admin_name = f"@{username}"
-        amount = float(deal.get('amount', 0))
-        currency = deal.get('currency', 'USD').upper()
-        
-        if 'admin_stats' not in db.data['stats']:
-            db.data['stats']['admin_stats'] = {}
-        if admin_name not in db.data['stats']['admin_stats']:
-            db.data['stats']['admin_stats'][admin_name] = {'total_deals': 0, 'total_usd': 0, 'total_etb': 0, 'refunded_deals': 0}
-        
-        db.data['stats']['admin_stats'][admin_name]['total_deals'] += 1
-        if currency == 'USD':
-            db.data['stats']['admin_stats'][admin_name]['total_usd'] += amount
-        else:
-            db.data['stats']['admin_stats'][admin_name]['total_etb'] += amount
-        
-        db.update_deal_status(deal_id, 'completed', username)
-        
-        amount_display = self.format_amount(deal['amount'], deal.get('currency', 'USD'))
-        
-        close_text = f"""
-{Emoji.COMPLETED} <b>Deal Completed!</b>
-
-{Emoji.TRADE} <b>Trade ID:</b> #{deal_id}
-
-{Emoji.BUYER} <b>Buyer:</b> {deal['buyer']}
-{Emoji.SELLER} <b>Seller:</b> {deal['seller']}
-{Emoji.AMOUNT} <b>Amount:</b> {amount_display}
-{Emoji.ITEM} <b>Item:</b> {deal.get('item', 'Item/Service')}
-
-{Emoji.ADMIN} <b>Handled by:</b> @{username}
-
-✅ Transaction completed successfully!
-        """
-        
-        if message_id:
-            self.edit_message(chat_id, message_id, close_text, reply_markup=None)
-        else:
-            self.send_message(chat_id, close_text)
-        
-        self.answer_callback(callback_id, f"✅ Deal closed", False)
-    
-    def handle_admin_cancel(self, db, chat_id, user_id, username, deal_id, message_id, callback_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.answer_callback(callback_id, "⛔ Admin only!", True)
-            return
-        
-        deal = db.get_deal(deal_id)
-        if not deal:
-            self.answer_callback(callback_id, "❌ Not found", True)
-            return
-        
-        db.update_deal_status(deal_id, 'cancelled', username)
-        
-        cancel_text = f"""
-{Emoji.CANCELLED} <b>Deal Cancelled!</b>
-
-{Emoji.TRADE} <b>Trade ID:</b> #{deal_id}
-{Emoji.ADMIN} <b>Cancelled by:</b> @{username}
-        """
-        
-        if message_id:
-            self.edit_message(chat_id, message_id, cancel_text, reply_markup=None)
-        else:
-            self.send_message(chat_id, cancel_text)
-        
-        self.answer_callback(callback_id, f"❌ Deal cancelled", False)
-    
-    def cmd_close(self, db, chat_id, user_id, username, message):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        
-        deal_id = None
-        if "reply_to_message" in message:
-            replied = message["reply_to_message"].get("text", "")
-            match = re.search(r'#DVA\d+', replied)
-            if match:
-                deal_id = match.group(0).replace('#', '')
-        
-        if not deal_id:
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Reply to deal or use: /close DVA1001")
-            return
-        
-        self.handle_admin_close(db, chat_id, user_id, username, deal_id, None, None)
-    
-    def cmd_cancel(self, db, chat_id, user_id, username, message):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        
-        deal_id = None
-        if "reply_to_message" in message:
-            replied = message["reply_to_message"].get("text", "")
-            match = re.search(r'#DVA\d+', replied)
-            if match:
-                deal_id = match.group(0).replace('#', '')
-        
-        if not deal_id:
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Reply to deal or use: /cancel DVA1001")
-            return
-        
-        self.handle_admin_cancel(db, chat_id, user_id, username, deal_id, None, None)
-    
-    def cmd_refund(self, db, chat_id, user_id, username, message):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        
-        deal_id = None
-        if "reply_to_message" in message:
-            replied = message["reply_to_message"].get("text", "")
-            match = re.search(r'#DVA\d+', replied)
-            if match:
-                deal_id = match.group(0).replace('#', '')
-        
-        if not deal_id:
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Reply to deal or use: /refund DVA1001")
-            return
-        
-        deal = db.get_deal(deal_id)
-        if not deal:
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Deal not found.")
-            return
-        
-        # Update admin stats for refund
-        admin_name = f"@{username}"
-        if 'admin_stats' not in db.data['stats']:
-            db.data['stats']['admin_stats'] = {}
-        if admin_name not in db.data['stats']['admin_stats']:
-            db.data['stats']['admin_stats'][admin_name] = {'total_deals': 0, 'total_usd': 0, 'total_etb': 0, 'refunded_deals': 0}
-        db.data['stats']['admin_stats'][admin_name]['refunded_deals'] = db.data['stats']['admin_stats'][admin_name].get('refunded_deals', 0) + 1
-        
-        db.update_deal_status(deal_id, 'refunded', username)
-        
-        amount_display = self.format_amount(deal.get('amount', 0), deal.get('currency', 'USD'))
-        
-        refund_text = f"""
-{Emoji.REFUND_BTN} <b>Deal Refunded!</b>
-
-{Emoji.ID} <b>Trade ID:</b> #{deal_id}
-{Emoji.AMOUNT} <b>Amount:</b> {amount_display}
-{Emoji.ADMIN} <b>Handled by:</b> @{username}
-
-💰 Funds returned to buyer.
-        """
-        
-        self.send_message(chat_id, refund_text)
-    
-    def cmd_st(self, db, chat_id, user_id, text):
-        if str(user_id) != MAIN_ADMIN_ID:
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Main admin only!")
-            return
-        
-        parts = text.split()
-        if len(parts) < 4:
-            self.send_message(chat_id, "Usage: /st [amount][currency] [deals] [@admin]")
-            return
-        
-        try:
-            amount_str = parts[1].upper()
-            num_deals = int(parts[2])
-            admin_username = parts[3].strip()
-            
-            if not admin_username.startswith('@'):
-                admin_username = '@' + admin_username
-            
-            currency = 'USD'
-            amount = 0.0
-            
-            if 'USD' in amount_str or '$' in amount_str:
-                currency = 'USD'
-                amount_str = amount_str.replace('USD', '').replace('$', '').strip()
-                amount = float(amount_str)
-            elif 'ETB' in amount_str:
-                currency = 'ETB'
-                amount_str = amount_str.replace('ETB', '').strip()
-                amount = float(amount_str)
-            
-            # Update stats
-            db.data['stats']['completed_deals'] += num_deals
-            db.data['stats']['total_amount'] += amount
-            
-            if currency == 'USD':
-                db.data['stats']['total_usd'] += amount
-                db.data['stats']['usd_deals'] += num_deals
-            else:
-                db.data['stats']['total_etb'] += amount
-                db.data['stats']['etb_deals'] += num_deals
-            
-            # Update admin stats
-            if 'admin_stats' not in db.data['stats']:
-                db.data['stats']['admin_stats'] = {}
-            if admin_username not in db.data['stats']['admin_stats']:
-                db.data['stats']['admin_stats'][admin_username] = {'total_deals': 0, 'total_usd': 0, 'total_etb': 0, 'refunded_deals': 0}
-            
-            db.data['stats']['admin_stats'][admin_username]['total_deals'] += num_deals
-            if currency == 'USD':
-                db.data['stats']['admin_stats'][admin_username]['total_usd'] += amount
-            else:
-                db.data['stats']['admin_stats'][admin_username]['total_etb'] += amount
-            
-            db.save()
-            
-            amount_display = self.format_amount(amount, currency)
-            self.send_message(chat_id, f"✅ Added {amount_display} in {num_deals} deals for {admin_username}")
-            
-        except Exception as e:
-            self.send_message(chat_id, f"❌ Error: {e}")
-    
-    def cmd_form(self, chat_id):
-        form = f"""
-📋 <b>DEAL FORM</b>
-
-Copy and send:
-<code>@admin
-Seller: @seller
-Buyer: @buyer
-Amount: $50 USD
-Item: Product</code>
-        """
-        self.send_message(chat_id, form)
-    
-    def cmd_ping(self, chat_id):
-        self.send_message(chat_id, f"{Emoji.ACTIVE} <b>PONG! Bot is online</b>")
-    
-    def cmd_deal(self, chat_id, user_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        self.send_message(chat_id, "✅ Reply to a deal form and click Approve")
-    
-    def cmd_edit(self, db, chat_id, user_id, text, message):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        self.send_message(chat_id, "✏️ Edit feature coming soon")
-    
-    def cmd_currency(self, db, chat_id, user_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        stats = db.data['stats']
-        text = f"""
-{Emoji.CURRENCY} <b>Currency Stats</b>
-
-USD: ${stats.get('total_usd', 0):,.2f}
-ETB: {stats.get('total_etb', 0):,.0f} ETB
-        """
-        self.send_message(chat_id, text)
-    
-    def cmd_link(self, db, chat_id, user_id, text):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        self.send_message(chat_id, "🔗 Link feature coming soon")
-    
-    def cmd_unlink(self, db, chat_id, user_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        self.send_message(chat_id, "🔓 Unlink feature coming soon")
-    
-    def cmd_channel(self, db, chat_id, user_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        self.send_message(chat_id, "📢 Channel feature coming soon")
-    
-    def cmd_export(self, db, chat_id, user_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        self.send_message(chat_id, "📤 Export feature coming soon")
-    
-    def cmd_ck(self, db, chat_id, user_id):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        completed = sum(1 for d in db.data['deals'].values() if d.get('status') == 'completed')
-        self.send_message(chat_id, f"✅ Completed deals: {completed}")
-    
-    def cmd_restart(self, db, chat_id, user_id, text, message):
-        if not self.is_group_admin(chat_id, user_id):
-            self.send_message(chat_id, f"{Emoji.CANCELLED} Admin only.")
-            return
-        self.send_message(chat_id, "🔄 Restart feature coming soon")
-    
-    def handle_web_app_data(self, chat_id, user_id, data):
-        try:
-            command = data.get('command')
-            if command:
-                print(f"🌐 Web app command: {command}")
-                self.send_message(chat_id, f"✅ Command {command} received!")
-        except Exception as e:
-            print(f"❌ Web app error: {e}")
-    
-    # ===================== RUN BOT =====================
-    def run(self):
-        print("\n" + "="*70)
-        print("🤖 DVA BOT - FINAL VERSION v20.0")
-        print("="*70)
-        print(f"✅ Developer: {DEVELOPER}")
-        print(f"✅ MAIN ADMIN: {MAIN_ADMIN_ID}")
-        print(f"✅ WEB APP: {WEB_APP_URL}")
-        print("✅ /me - Personal stats for ALL users")
-        print("✅ /mee - Detailed admin stats")
-        print("✅ /status - With admin leaderboard")
-        print("="*70 + "\n")
-        
-        try:
-            response = requests.get(f"{TELEGRAM_API}/getMe", timeout=15)
-            if response.json().get("ok"):
-                print(f"✅ Connected: @{response.json()['result']['username']}")
-            else:
-                print("❌ Connection failed")
-                return
-        except Exception as e:
-            print(f"❌ Network error: {e}")
-            return
-        
-        print("\n🚀 Bot running... Press Ctrl+C to stop\n")
-        
-        while self.running:
-            try:
-                updates = self.get_updates()
-                
-                for update in updates:
-                    self.last_update_id = update["update_id"]
-                    
-                    if "message" in update:
-                        if "web_app_data" in update["message"]:
-                            data = json.loads(update["message"]["web_app_data"])
-                            self.handle_web_app_data(
-                                update["message"]["chat"]["id"],
-                                update["message"]["from"]["id"],
-                                data
-                            )
-                        else:
-                            self.process_message(update["message"])
-                    elif "callback_query" in update:
-                        self.process_callback_query(update["callback_query"])
-                
-                time.sleep(0.1)
-                
-            except KeyboardInterrupt:
-                print("\n⏹️ Stopping bot...")
-                self.running = False
-                break
-            except Exception as e:
-                print(f"❌ Error: {e}")
-                time.sleep(5)
-        
-        print("✅ Bot stopped.")
-
-# ===================== MAIN =====================
-if __name__ == "__main__":
-    bot = DvaBot()
-    bot.run()
+        // Add animation to live indicator
+        setInterval(() => {
+            const indicator = document.getElementById('liveIndicator');
+            indicator.style.opacity = '0.5';
+            setTimeout(() => {
+                indicator.style.opacity = '1';
+            }, 500);
+        }, 2000);
+    </script>
+</body>
+</html>
